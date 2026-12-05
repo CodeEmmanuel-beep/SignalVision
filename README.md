@@ -209,20 +209,25 @@ Conceptual layout combining current training/evaluation artifacts with the plann
 SignalVision
 ├── LICENSE
 ├── README.md
-├── api
-│   └── v1
-│       ├── routes
-│       └── schemas.py
-├── notebooks
-│   ├── exploration.ipynb
-│   ├── yolo26_s_evaluation.ipynb
-│   └── yolo26_s_finetuning.ipynb
-├── requirements.txt
-├── services
-│   ├── evaluation.py
-│   ├── image_processing.py
-│   └── training.py
-└── test_folder
+├── app
+│   ├── api
+│   │   └── v1
+│   │       ├── routes
+│   │       │   └── inference.py
+│   │       └── schemas.py
+│   ├── notebooks
+│   │   ├── exploration.ipynb
+│   │   ├── yolo26_s_evaluation.ipynb
+│   │   └── yolo26_s_finetuning.ipynb
+│   ├── services
+│   │   ├── evaluation.py
+│   │   ├── image_processing.py
+│   │   ├── inference_service.py
+│   │   └── training.py
+│   ├── test_folder
+│   └── utils
+│       └── logger.py
+└── requirements.txt
 ```
 ---
 
