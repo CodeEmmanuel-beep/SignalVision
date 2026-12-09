@@ -203,10 +203,9 @@ The next milestone exposes **YOLO26s** through a **FastAPI** inference service. 
 
 ## Project Structure
 
-Conceptual layout combining current training/evaluation artifacts with the planned backend module:
-
 ```text
 SignalVision
+├── Dockerfile
 ├── LICENSE
 ├── README.md
 ├── app
@@ -215,6 +214,7 @@ SignalVision
 │   │       ├── routes
 │   │       │   └── inference.py
 │   │       └── schemas.py
+│   ├── main.py
 │   ├── notebooks
 │   │   ├── exploration.ipynb
 │   │   ├── yolo26_s_evaluation.ipynb
@@ -224,7 +224,6 @@ SignalVision
 │   │   ├── image_processing.py
 │   │   ├── inference_service.py
 │   │   └── training.py
-│   ├── test_folder
 │   └── utils
 │       └── logger.py
 └── requirements.txt
