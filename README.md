@@ -215,17 +215,18 @@ SignalVision
 │   │       │   └── inference.py
 │   │       └── schemas.py
 │   ├── main.py
-│   ├── notebooks
-│   │   ├── exploration.ipynb
-│   │   ├── yolo26_s_evaluation.ipynb
-│   │   └── yolo26_s_finetuning.ipynb
 │   ├── services
+│   │   └── inference_service.py
+│   ├── src
 │   │   ├── evaluation.py
 │   │   ├── image_processing.py
-│   │   ├── inference_service.py
 │   │   └── training.py
 │   └── utils
 │       └── logger.py
+├── notebooks
+│   ├── exploration.ipynb
+│   ├── yolo26_s_evaluation.ipynb
+│   └── yolo26_s_finetuning.ipynb
 └── requirements.txt
 ```
 ---
