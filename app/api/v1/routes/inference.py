@@ -1,3 +1,24 @@
-from fastapi import UploadFile, File, APIRouter
+from fastapi import UploadFile, File, APIRouter, Request, Query
+from app.services.inference_service import infer_json, infer_image
 
 router = APIRouter(prefix="/inference", tags=["YOLO Inference"])
+
+
+@router.post("/json_metadata")
+async def pipeline(
+    request: Request,
+    photo: UploadFile = File(...),
+    conf: float = Query(0.10, ge=0.01, le=0.80),
+    iou: float = Query(0.6, ge=0.45, le=0.75),
+):
+    return await infer_json(request=request, photo=photo, conf=conf, iou=iou)
+
+
+@router.post("/annotated_image")
+async def annotated_photo(
+    request: Request,
+    photo: UploadFile = File(...),
+    conf: float = Query(0.10, ge=0.01, le=0.80),
+    iou: float = Query(0.6, ge=0.45, le=0.75),
+):
+    return await infer_image(request=request, photo=photo, conf=conf, iou=iou)
