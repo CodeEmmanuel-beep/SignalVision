@@ -20,13 +20,14 @@ class BoundingBoxes(BaseModel):
 
 
 class TrafficLightDetection(BaseModel):
-    annotation: int = Field(ge=0, le=2)
+    class_id: int = Field(ge=0, le=2)
+    annotation: str
     confidence: float = Field(ge=0, le=1)
     bounding_boxes: BoundingBoxes
 
 
 class InferenceMetadata(BaseModel):
-    model_name: str
+    model_name: str = "YOLO26s"
     inference_ms: float = Field(ge=0)
     image_width: int = Field(gt=0)
     image_height: int = Field(gt=0)
