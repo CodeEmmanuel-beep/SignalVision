@@ -1,3 +1,5 @@
 .env
 .svenv
 logs
+__pycache*
+.vscode
