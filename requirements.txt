@@ -12,3 +12,5 @@ pydantic
 python-multipart
 kagglehub
 orjson
+redis
+asyncio
