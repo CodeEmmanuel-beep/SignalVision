@@ -137,11 +137,6 @@ async def predictor(photo, request: Request, conf, iou):
             "image_width": image_width,
             "image_height": image_height,
             "inference_ms": inference_ms,
-            "result_type": type(result).__name__,
-            "has_boxes": getattr(result, "boxes", None) is not None,
-            "boxes": result.boxes,
-            "image_width": image_width,
-            "image_height": image_height,
         },
     )
     data = TrafficLightInference(
@@ -170,13 +165,13 @@ async def infer_image(
             int(det.bounding_boxes.x_min),
             max(int(det.bounding_boxes.y_min) - 10, 25),
         )
-        cv2.rectangle(image, pt1, pt2, (0, 255, 0), 2)
+        cv2.rectangle(image, pt1, pt2, (0, 255, 0), 4)
         cv2.putText(
             image,
             f"{det.annotation}",
             text_pos,
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.5,
+            0.8,
             (0, 255, 0),
             2,
         )
