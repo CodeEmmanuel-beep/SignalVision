@@ -470,6 +470,9 @@ SignalVision
 | Service-Oriented Architecture | Completed |
 | API versioning | Completed |
 | Docker containerization | Completed |
+| Redis-backed API rate limiting | Completed |
+| Automated testing | Not done |
+| Deployment | Not done |
 | Further model training | Not planned |
 
 ---
@@ -506,3 +509,10 @@ The selected model is integrated into a Dockerized FastAPI inference application
 - **Architecture:** Service-Oriented Architecture
 - **API:** Versioned REST API
 - **Containerization:** Docker
+
+---
+
+## Author
+
+**Emmanuel Eke**  
+Email: emmanuelchiedueke01@gmail.com
