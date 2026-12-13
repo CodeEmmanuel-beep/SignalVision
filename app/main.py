@@ -9,6 +9,12 @@ import kagglehub
 from pathlib import Path
 from app.utils.logger import structured_logger
 from app.api.v1.routes import inference
+import os
+from dotenv import load_dotenv
+from redis.asyncio.retry import Retry
+from redis import asyncio as aioredis
+from redis.backoff import ExponentialWithJitterBackoff
+from redis.exceptions import ConnectionError, TimeoutError
 
 logger = structured_logger("lifespan")
 
@@ -16,7 +22,7 @@ logger = structured_logger("lifespan")
 def _yolo_run() -> YOLO:
     downloaded = Path(
         kagglehub.model_download(
-            handle="withus001/traffic-light-detection-model/pytorch/default/1",
+            handle="withus001/traffic-light-object-detection-realworld-adapted/pytorch/default/1",
             path="runs/detect/train/weights/best.pt",
         )
     )
@@ -31,7 +37,20 @@ def _yolo_run() -> YOLO:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    load_dotenv()
+    redis_url = os.getenv("redis_url")
+    if not redis_url:
+        raise RuntimeError("redis url not configured")
+    redis_client = aioredis.from_url(
+        redis_url,
+        decode_responses=True,
+        socket_timeout=5,
+        retry=Retry(ExponentialWithJitterBackoff(), 3),
+        retry_on_error=[ConnectionError, TimeoutError],
+    )
+    await redis_client.ping()
     try:
+        app.state.redis = redis_client
         app.state.yolo_model = await run_in_threadpool(_yolo_run)
         app.state.device = "cuda" if torch.cuda.is_available() else "cpu"
         app.state.inference_lock = threading.Lock()
@@ -43,14 +62,10 @@ async def lifespan(app: FastAPI):
 
         yield
     finally:
-        if hasattr(app.state, "yolo_model"):
-            del app.state.yolo_model
-
-        if hasattr(app.state, "inference_lock"):
-            del app.state.inference_lock
-
-        if hasattr(app.state, "device"):
-            del app.state.device
+        for attr in ("yolo_model", "inference_lock", "device", "redis"):
+            if hasattr(app.state, attr):
+                delattr(app.state, attr)
+        await redis_client.aclose()
 
 
 app = FastAPI(title="SignalVision", version="1.0", lifespan=lifespan)
