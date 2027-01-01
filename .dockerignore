@@ -26,6 +26,7 @@ runs/
 weights/
 *.pt
 *.onnx
+!app/models/best.onnx
 
 # Jupyter
 .ipynb_checkpoints
