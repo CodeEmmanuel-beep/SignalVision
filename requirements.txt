@@ -13,3 +13,4 @@ python-multipart
 kagglehub
 orjson
 redis
+onnxruntime
