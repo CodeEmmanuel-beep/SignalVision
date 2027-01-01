@@ -1,11 +1,9 @@
 import threading
-import torch
 import time
+import onnxruntime as ort
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from starlette.concurrency import run_in_threadpool
-from ultralytics import YOLO
-import kagglehub
 from pathlib import Path
 from app.utils.logger import structured_logger
 from app.api.v1.routes import inference
@@ -17,22 +15,21 @@ from redis.backoff import ExponentialWithJitterBackoff
 from redis.exceptions import ConnectionError, TimeoutError
 
 logger = structured_logger("lifespan")
+MODEL_PATH = Path("app/models/best.onnx")
 
 
-def _yolo_run() -> YOLO:
-    downloaded = Path(
-        kagglehub.model_download(
-            handle="withus001/traffic-light-object-detection-realworld-adapted/pytorch/default/1",
-            path="runs/detect/train/weights/best.pt",
-        )
+def load_ort() -> ort.InferenceSession:
+    if not MODEL_PATH.exists():
+        logger.error("model file not found", extra={"model_path": str(MODEL_PATH)})
+        raise FileNotFoundError(f"model file not found at {MODEL_PATH}")
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 1
+    opts.inter_op_num_threads = 1
+    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
+
+    return ort.InferenceSession(
+        str(MODEL_PATH), sess_options=opts, providers=["CPUExecutionProvider"]
     )
-
-    weight_path = downloaded / "best.pt" if downloaded.is_dir() else downloaded
-
-    if not weight_path.is_file():
-        raise FileNotFoundError(f"YOLO checkpoint not found: {weight_path}")
-
-    return YOLO(str(weight_path))
 
 
 @asynccontextmanager
@@ -51,18 +48,13 @@ async def lifespan(app: FastAPI):
     await redis_client.ping()
     try:
         app.state.redis = redis_client
-        app.state.yolo_model = await run_in_threadpool(_yolo_run)
-        app.state.device = "cuda" if torch.cuda.is_available() else "cpu"
+        app.state.ort_runtime = await run_in_threadpool(load_ort)
         app.state.inference_lock = threading.Lock()
 
-        logger.info(
-            "SignalVision initialized successfully",
-            extra={"device": app.state.device},
-        )
-
+        logger.info("SignalVision initialized successfully")
         yield
     finally:
-        for attr in ("yolo_model", "inference_lock", "device", "redis"):
+        for attr in ("ort_runtime", "inference_lock", "device", "redis"):
             if hasattr(app.state, attr):
                 delattr(app.state, attr)
         await redis_client.aclose()
