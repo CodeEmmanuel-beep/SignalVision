@@ -13,7 +13,7 @@ RUN python -m venv /opt/venv
 
 RUN /opt/venv/bin/pip install --upgrade pip \
     && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt \
-    && /opt/venv/bin/pip uninstall -y opencv-python torch torchvision ultralytics || true \
+    && /opt/venv/bin/pip uninstall -y opencv-python || true \
     && /opt/venv/bin/pip install --no-cache-dir --force-reinstall --no-deps opencv-python-headless
 
 FROM python:3.12-slim-bookworm
