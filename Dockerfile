@@ -41,7 +41,7 @@ ARG MODEL_DOWNLOAD_URL=https://github.com/CodeEmmanuel-beep/SignalVision/release
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p app/models \
-    && curl -fsSL -o /app/models/best.onnx "${MODEL_DOWNLOAD_URL}" \
+    && curl -fsSL -o app/models/best.onnx "${MODEL_DOWNLOAD_URL}" \
     && test -s app/models/best.onnx \
     && chown -R appuser:appgroup app/models
 
