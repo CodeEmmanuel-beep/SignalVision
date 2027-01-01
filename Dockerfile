@@ -26,14 +26,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PATH="/opt/venv/bin:$PATH" \
     PYTHONPATH=/app \
+    YOLO_CONFIG_DIR=/tmp/Ultralytics \
+    LOG_DIR=/app/logs \
     KAGGLEHUB_CACHE=/tmp/kagglehub
 
 COPY --from=builder /opt/venv /opt/venv
 
 RUN groupadd --system --gid 101 appgroup \
     && useradd --system --uid 101 --gid appgroup --no-create-home appuser \
-    && mkdir -p /tmp/kagglehub \
-    && chown appuser:appgroup /tmp/kagglehub
+    && mkdir -p /tmp/kagglehub /tmp/Ultralytics /app/logs \
+    && chown -R appuser:appgroup /tmp/kagglehub /tmp/Ultralytics /app/logs
 
 COPY --chown=appuser:appgroup . /app
 
