@@ -10,7 +10,6 @@ uvicorn[standard]
 ultralytics
 pydantic
 python-multipart
-kagglehub
 orjson
 redis
 onnxruntime
