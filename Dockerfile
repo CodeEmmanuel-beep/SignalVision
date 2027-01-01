@@ -12,7 +12,9 @@ COPY requirements.txt .
 RUN python -m venv /opt/venv
 
 RUN /opt/venv/bin/pip install --upgrade pip \
-    && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+    && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt \
+    && /opt/venv/bin/pip uninstall -y --no-deps opencv-python || true \
+    && /opt/venv/bin/pip install --no-cache-dir --force-reinstall --no-deps opencv-python-headless
 
 FROM python:3.12-slim-bookworm
 
@@ -28,8 +30,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 COPY --from=builder /opt/venv /opt/venv
 
-RUN groupadd --system --gid 1001 appgroup \
-    && useradd --system --uid 1001 --gid appgroup --no-create-home appuser \
+RUN groupadd --system --gid 101 appgroup \
+    && useradd --system --uid 101 --gid appgroup --no-create-home appuser \
     && mkdir -p /tmp/kagglehub \
     && chown appuser:appgroup /tmp/kagglehub
 
