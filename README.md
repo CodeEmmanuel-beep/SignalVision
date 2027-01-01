@@ -391,26 +391,6 @@ The application is containerized using Docker.
 
 Containerization packages the application runtime and dependencies into a reproducible environment, simplifying deployment and reducing inconsistencies between development and production environments.
 
-### Backend Structure
-
-```text
-app/
-├── api/
-│   └── v1/
-│       ├── routes/
-│       │   └── inference.py
-│       └── schemas.py
-├── main.py
-├── services/
-│   └── inference_service.py
-├── src/
-│   ├── evaluation.py
-│   ├── image_processing.py
-│   └── training.py
-└── utils/
-    └── logger.py
-```
-
 ---
 
 ## Technology Stack
@@ -433,29 +413,35 @@ app/
 ## Project Structure
 
 ```text
-SignalVision/
+SignalVision
 ├── Dockerfile
 ├── LICENSE
 ├── README.md
-├── app/
-│   ├── api/
-│   │   └── v1/
-│   │       ├── routes/
-│   │       │   └── inference.py
-│   │       └── schemas.py
-│   ├── main.py
-│   ├── services/
-│   │   └── inference_service.py
-│   ├── src/
-│   │   ├── evaluation.py
-│   │   ├── image_processing.py
-│   │   └── training.py
-│   └── utils/
-│       └── logger.py
-├── notebooks/
-│   ├── exploration.ipynb
-│   ├── yolo26_s_evaluation.ipynb
-│   └── yolo26_s_finetuning.ipynb
+├── app
+│   ├── api
+│   │   └── v1
+│   │       ├── routes
+│   │       │   └── inference.py
+│   │       └── schemas.py
+│   ├── main.py
+│   ├── services
+│   │   └── inference_service.py
+│   ├── src
+│   │   ├── evaluation.py
+│   │   ├── image_processing.py
+│   │   └── training.py
+│   └── utils
+│       ├── logger.py
+│       └── redis.py
+├── notebooks
+│   ├── YOLO26s_tl_10_epochs_evaluation.ipynb
+│   ├── YOLO26s_tl_20_epochs_evaluation.ipynb
+│   ├── exploration.ipynb
+│   ├── yolo26_s_evaluation.ipynb
+│   ├── yolo26_s_finetuning.ipynb
+│   ├── yolo26s_fine-tune_10_epochs.ipynb
+│   ├── yolo26s_finetune_20_epochs.ipynb
+│   └── yolo26s_finetuning_comparison.ipynb
 └── requirements.txt
 ```
 
@@ -484,6 +470,9 @@ SignalVision/
 | Service-Oriented Architecture | Completed |
 | API versioning | Completed |
 | Docker containerization | Completed |
+| Redis-backed API rate limiting | Completed |
+| Automated testing | Not done |
+| Deployment | Not done |
 | Further model training | Not planned |
 
 ---
@@ -520,3 +509,10 @@ The selected model is integrated into a Dockerized FastAPI inference application
 - **Architecture:** Service-Oriented Architecture
 - **API:** Versioned REST API
 - **Containerization:** Docker
+
+---
+
+## Author
+
+**Emmanuel Eke**  
+Email: emmanuelchiedueke01@gmail.com
