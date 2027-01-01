@@ -15,7 +15,7 @@ from redis.backoff import ExponentialWithJitterBackoff
 from redis.exceptions import ConnectionError, TimeoutError
 
 logger = structured_logger("lifespan")
-MODEL_PATH = Path("app/models/best.onnx")
+MODEL_PATH = Path("/app/models/best.onnx")
 
 
 def load_ort() -> ort.InferenceSession:
