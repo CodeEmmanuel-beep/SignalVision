@@ -1,9 +1,8 @@
 from fastapi import HTTPException, Request, Response
 from app.utils.logger import structured_logger
-import torch
+import onnxruntime as ort
 import cv2
 import numpy as np
-from ultralytics.engine.results import Results
 import time
 from app.api.v1.schemas import (
     TrafficLightDetection,
@@ -13,11 +12,12 @@ from app.api.v1.schemas import (
 )
 from starlette.concurrency import run_in_threadpool
 
-logger = structured_logger("yolo_inference")
+logger = structured_logger("onnx_inference")
 
 class_map = {0: "stop", 1: "warning", 2: "go"}
 
 max_file_size = 10 * 1024 * 1024
+INPUT_SIZE = 640
 
 
 def detect_image_mime(data: bytes) -> str:
@@ -60,17 +60,127 @@ async def file_generator(photo):
     return bytes(buffer)
 
 
-def run_prediction(request, model, image, conf, iou):
-    lock = request.app.state.inference_lock
-    device = request.app.state.device
-    with lock:
-        return next(
-            iter(
-                model.predict(
-                    source=image, imgsz=640, conf=conf, iou=iou, device=device
-                )
+def preprocess_letterbox(image: np.ndarray, size: int = INPUT_SIZE):
+    h, w = image.shape[:2]
+    scale = min(size / h, size / w)
+    new_w, new_h = int(round(w * scale)), int(round(h * scale))
+
+    resized = cv2.resize(image, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+    pad_w = (size - new_w) / 2.0
+    pad_h = (size - new_h) / 2.0
+
+    top, bottom = int(round(pad_h - 0.1)), int(round(pad_h + 0.1))
+    left, right = int(round(pad_w - 0.1)), int(round(pad_w + 0.1))
+
+    canvas = cv2.copyMakeBorder(
+        resized,
+        top,
+        bottom,
+        left,
+        right,
+        cv2.BORDER_CONSTANT,
+        value=(114, 114, 114),
+    )
+
+    rgb = cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)
+    blob = np.transpose(rgb, (2, 0, 1)).astype(np.float32) / 255.0
+    blob = np.expand_dims(blob, axis=0)
+    return blob, scale, left, top
+
+
+def decode_yolo_v8_onnx(
+    output: np.ndarray,
+    orig_w: int,
+    orig_h: int,
+    scale: float,
+    pad_y: float,
+    pad_x: float,
+    conf_threshold: float,
+    iou_threshold: float,
+):
+    pred = np.squeeze(output, axis=0)
+    if pred.shape[0] < pred.shape[1]:
+        pred = pred.T
+    boxes_xywh = pred[:, :4]
+    class_scores = pred[:, 4:]
+    num_classes = class_scores.shape[1]
+
+    class_ids = np.argmax(class_scores, axis=1)
+    scores = class_scores[np.arange(class_scores.shape[0]), class_ids]
+
+    mask = scores >= conf_threshold
+    if not np.any(mask):
+        return []
+
+    boxes_xywh = boxes_xywh[mask]
+    scores = scores[mask]
+    class_ids = class_ids[mask]
+
+    x1 = boxes_xywh[:, 0] - boxes_xywh[:, 2] / 2.00
+    y1 = boxes_xywh[:, 1] - boxes_xywh[:, 3] / 2.00
+    x2 = boxes_xywh[:, 0] + boxes_xywh[:, 2] / 2.00
+    y2 = boxes_xywh[:, 1] + boxes_xywh[:, 3] / 2.00
+
+    x1 = np.clip((x1 - pad_x) / scale, 0.00, float(orig_w))
+    y1 = np.clip((y1 - pad_y) / scale, 0.00, float(orig_h))
+    x2 = np.clip((x2 - pad_x) / scale, 0.00, float(orig_w))
+    y2 = np.clip((y2 - pad_y) / scale, 0.00, float(orig_h))
+
+    boxes_xywh_cv = [
+        [float(a), float(b), float(max(0.0, c - a)), float(max(0.0, d - b))]
+        for a, b, c, d in zip(x1, y1, x2, y2)
+    ]
+    scores_list = [float(s) for s in scores]
+
+    offset = INPUT_SIZE * 10
+    boxes_for_nms = [
+        [b[0] + cid * offset, b[1] + cid * offset, b[2], b[3]]
+        for b, cid in zip(boxes_xywh_cv, class_ids)
+    ]
+
+    indices = cv2.dnn.NMSBoxes(
+        boxes_for_nms,
+        scores_list,
+        score_threshold=float(conf_threshold),
+        nms_threshold=float(iou_threshold),
+    )
+
+    if len(indices) == 0:
+        return []
+
+    detections: list[TrafficLightDetection] = []
+    for idx in np.array(indices).flatten():
+        i = int(idx)
+        cid = int(class_ids[i])
+        if cid >= num_classes or cid not in class_map:
+            continue
+        bx, by, bw, bh = boxes_xywh_cv[i]
+        detections.append(
+            TrafficLightDetection(
+                class_id=cid,
+                annotation=class_map[cid],
+                confidence=float(scores[i]),
+                bounding_boxes=BoundingBoxes(
+                    x_min=bx,
+                    y_min=by,
+                    x_max=bx + bw,
+                    y_max=by + bh,
+                ),
             )
         )
+    return detections
+
+
+def run_prediction(
+    request,
+    session: ort.InferenceSession,
+    blob: np.ndarray,
+    output_name: str,
+    input_name: str,
+):
+    lock = request.app.state.inference_lock
+    with lock:
+        return session.run([output_name], {input_name: blob})[0]
 
 
 async def predictor(photo, request: Request, conf, iou):
@@ -82,16 +192,34 @@ async def predictor(photo, request: Request, conf, iou):
         logger.warning("Invalid or corrupted image bytes")
         raise HTTPException(status_code=400, detail="Invalid or corrupted image bytes")
     image_height, image_width, _ = image.shape
-    model = getattr(request.app.state, "yolo_model", None)
-    if model is None:
-        logger.error("YOLO model is not initialized")
+    session: ort.InferenceSession | None = getattr(
+        request.app.state, "ort_runtime", None
+    )
+    lock = getattr(request.app.state, "inference_lock", None)
+    if session is None or lock is None:
+        logger.error("ONNX runtime or inference lock is not initialized")
         raise HTTPException(
             status_code=503,
             detail="Inference service is unavailable",
         )
+
+    blob, scale, pad_x, pad_y = preprocess_letterbox(image, INPUT_SIZE)
+    input_name = session.get_inputs()[0].name
+    output_name = session.get_outputs()[0].name
+
     start = time.perf_counter()
-    result = await run_in_threadpool(
-        lambda: run_prediction(request, model, image, conf, iou)
+    raw_output = await run_in_threadpool(
+        run_prediction, request, session, blob, output_name, input_name
+    )
+    detections = decode_yolo_v8_onnx(
+        output=raw_output,  # type: ignore
+        orig_w=image_width,
+        orig_h=image_height,
+        scale=scale,
+        pad_x=pad_x,
+        pad_y=pad_y,
+        conf_threshold=conf,
+        iou_threshold=iou,
     )
     inference_ms = round((time.perf_counter() - start) * 1000, 2)
     metadata = InferenceMetadata(
@@ -99,48 +227,17 @@ async def predictor(photo, request: Request, conf, iou):
         image_height=image_height,
         image_width=image_width,
     )
-    if not isinstance(result, Results) or result.boxes is None:
-        logger.info(
-            "No detection boxes returned",
-            extra={
-                "result_type": type(result).__name__,
-                "has_boxes": getattr(result, "boxes", None) is not None,
-                "image_width": image_width,
-                "image_height": image_height,
-                "inference_ms": inference_ms,
-            },
-        )
-        empty_data = TrafficLightInference(
-            metadata=metadata,
-            detection_count=0,
-            detections=[],
-        )
-        return image, empty_data
-    boxes = result.boxes
-    detections: list[TrafficLightDetection] = []
-    for box in boxes:
-        x1, y1, x2, y2 = box.xyxy[0].tolist()  # type: ignore
-        confidence = float(box.conf[0].item())
-        class_id = int(box.cls[0].item())
-        annotation = class_map[class_id]
-        detection = TrafficLightDetection(
-            class_id=class_id,
-            annotation=annotation,
-            confidence=confidence,
-            bounding_boxes=BoundingBoxes(x_min=x1, x_max=x2, y_min=y1, y_max=y2),
-        )
-        detections.append(detection)
     logger.info(
         "Inference completed successfully",
         extra={
-            "detection_count": len(boxes),
+            "detection_count": len(detections),
             "image_width": image_width,
             "image_height": image_height,
             "inference_ms": inference_ms,
         },
     )
     data = TrafficLightInference(
-        metadata=metadata, detection_count=len(boxes), detections=detections
+        metadata=metadata, detection_count=len(detections), detections=detections
     )
     return image, data
 
