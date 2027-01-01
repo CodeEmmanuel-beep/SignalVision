@@ -1,13 +1,10 @@
 numpy
 pandas
-torch
-torchvision
 matplotlib
 ipykernel
 opencv-python-headless
 fastapi==0.165.2
 uvicorn[standard]
-ultralytics
 pydantic
 python-multipart
 orjson
